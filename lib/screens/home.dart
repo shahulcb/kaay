@@ -12,6 +12,12 @@ import 'history.dart';
 import 'loans.dart';
 import 'settings.dart';
 
+String greeting(int hour) => hour < 12
+    ? 'Good morning'
+    : hour < 17
+    ? 'Good afternoon'
+    : 'Good evening';
+
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.goTo});
 
@@ -68,7 +74,9 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
+              Text(greeting(now.hour), style: const TextStyle(fontSize: 16)),
+              const SizedBox(height: 12),
               Text(
                 'EMIs due by ${DateFormat('d MMM').format(monthEnd)}',
                 style: TextStyle(color: scheme.onSurfaceVariant),
