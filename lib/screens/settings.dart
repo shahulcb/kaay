@@ -11,6 +11,8 @@ import 'package:share_plus/share_plus.dart';
 import '../notifications.dart';
 import '../store.dart';
 import '../ui.dart';
+import '../updates.dart';
+import 'update.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -38,6 +40,20 @@ class SettingsScreen extends StatelessWidget {
     } catch (_) {
       if (context.mounted)
         _say(context, 'Set a screen lock on your phone first.');
+    }
+  }
+
+  Future<void> _checkUpdate(BuildContext context) async {
+    try {
+      final update = await checkForUpdate();
+      if (!context.mounted) return;
+      if (update == null) {
+        _say(context, 'You have the latest version.');
+      } else {
+        push(context, UpdateScreen(update));
+      }
+    } catch (_) {
+      if (context.mounted) _say(context, 'Could not check. Are you online?');
     }
   }
 
@@ -161,6 +177,18 @@ class SettingsScreen extends StatelessWidget {
                   onTap: () => _restore(context),
                 ),
               ],
+            ),
+          ),
+          const Section('App'),
+          Card(
+            child: FutureBuilder(
+              future: appVersion(),
+              builder: (context, version) => ListTile(
+                leading: const Icon(LucideIcons.refreshCw),
+                title: const Text('Check for updates'),
+                subtitle: Text('Version ${version.data ?? ''}'),
+                onTap: () => _checkUpdate(context),
+              ),
             ),
           ),
         ],

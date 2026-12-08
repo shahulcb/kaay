@@ -32,10 +32,13 @@
 - App lock using fingerprint, face or screen lock
 - Backup and restore to a JSON file
 - Light and dark mode
+- In-app updates from this repository's releases
 
 ## Privacy
 
 Data is stored on the phone. There is no account or server, and the app does not connect to your bank or read SMS. It only asks for the last four digits of an account number.
+
+The app goes online only to ask GitHub for the latest release (once a day, or when you tap **Check for updates**) and to download it. None of your data is sent.
 
 Backup files are **not encrypted**, so keep them somewhere private.
 
@@ -52,7 +55,21 @@ flutter build apk --release --split-per-abi  # smaller APK per CPU type
 
 The APKs are written to `build/app/outputs/flutter-apk/`.
 
-Release builds are currently signed with the debug key of the machine that builds them. That is fine for personal use, but a proper signing key is needed before publishing to the Play Store. An APK built on another computer will not install over an existing one, so back up your data before switching.
+Local release builds are signed with the debug key of the machine that builds them. That is fine for personal use, but a proper signing key is needed before publishing to the Play Store. An APK built on another computer will not install over an existing one, so back up your data before switching.
+
+## Releasing an update
+
+1. Raise `version` in `pubspec.yaml`, both the name and the build number (for example `1.2.0+3`), then commit and push.
+2. Tag it with what changed and push the tag:
+
+   ```sh
+   git tag -a v1.2.0 -m "What is new in this version"
+   git push origin v1.2.0
+   ```
+
+GitHub Actions tests, builds and signs the APK, then publishes it as a release. Installed apps offer it on their next check. Published APKs are for 64-bit ARM phones.
+
+This needs a repository secret named `KEYSTORE_BASE64`: the signing keystore, base64 encoded. Never commit the keystore, and keep a private backup. If it is lost, installed apps can no longer be updated.
 
 ## Limitations
 

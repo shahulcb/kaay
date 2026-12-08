@@ -8,8 +8,10 @@ import 'screens/emi_form.dart';
 import 'screens/history.dart';
 import 'screens/home.dart';
 import 'screens/loans.dart';
+import 'screens/update.dart';
 import 'store.dart';
 import 'ui.dart';
+import 'updates.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -119,6 +121,9 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     Notifications.requestPermission().then((_) => store.reschedule());
+    dailyCheck().then((update) {
+      if (update != null && mounted) push(context, UpdateScreen(update));
+    });
   }
 
   void _go(int tab) => setState(() => _tab = tab);

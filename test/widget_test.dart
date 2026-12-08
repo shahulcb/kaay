@@ -1,6 +1,7 @@
 import 'package:emi_reminder/models.dart';
 import 'package:emi_reminder/reminders.dart';
 import 'package:emi_reminder/screens/amount.dart';
+import 'package:emi_reminder/updates.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Emi emi({
@@ -134,5 +135,22 @@ void main() {
     expect(all.map((p) => p.name), ['Anu Raj', 'Ravi']);
     expect(all.first.net, 300000);
     expect(all.last.net, -100000);
+  });
+
+  test('offers only newer releases with an APK from this repository', () {
+    expect(isNewer('v1.10.0', '1.9.0'), isTrue);
+    expect(isNewer('v1.1.0', '1.1.0'), isFalse);
+    Map<String, dynamic> release(String url) => {
+      'tag_name': 'v1.2.0',
+      'body': 'New',
+      'assets': [
+        {'browser_download_url': url, 'size': 10},
+      ],
+    };
+    const ours =
+        'https://github.com/shahulcb/kaay/releases/download/v1.2.0/Kaay.apk';
+    expect(parseRelease(release(ours), '1.1.0')?.version, '1.2.0');
+    expect(parseRelease(release(ours), '1.2.0'), isNull);
+    expect(parseRelease(release('https://example.com/x.apk'), '1.0.0'), isNull);
   });
 }

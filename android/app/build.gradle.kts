@@ -30,6 +30,18 @@ android {
         versionName = flutter.versionName
     }
 
+    // CI passes the key that signs published releases. It has the standard
+    // debug-keystore alias and passwords; only the file itself is secret.
+    val releaseKeystore = System.getenv("KEYSTORE_PATH")
+    if (releaseKeystore != null) {
+        signingConfigs.getByName("debug") {
+            storeFile = file(releaseKeystore)
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
