@@ -4,7 +4,7 @@
 
 <h1 align="center">കായ് (Kaay)</h1>
 
-<p align="center">An offline Android app for tracking EMIs, bank accounts, and money lent or borrowed.</p>
+<p align="center">An offline Android app for tracking EMIs, bank accounts, money lent or borrowed, and vehicle services.</p>
 
 ## Features
 
@@ -21,11 +21,19 @@
 - One entry per person with the net balance
 - Name suggestions from earlier entries
 
+**Vehicles**
+- Bikes, cars and others, with registration details and odometer
+- Service items such as oil change or chain and sprocket, repeating by distance, months or both
+- Due dates estimated from your odometer readings
+- Service history with cost and workshop
+
 **Reminders**
 - 7, 3 or 1 days before and on the due date, at a time you choose
 - Daily overdue alerts for 14 days
 - "Keep money in your bank" alerts before EMI debits
 - Collect and pay-back reminders for loans with a return date
+- Service alerts before and on the due date, then weekly until logged
+- Prompts to update the odometer
 
 **Also**
 - History of payments and loans, with filters
@@ -82,6 +90,7 @@ This needs a repository secret named `KEYSTORE_BASE64`: the signing keystore, ba
 | Path | Contents |
 |---|---|
 | `lib/models.dart` | Accounts, EMIs, loans and history |
+| `lib/vehicle.dart` | Vehicles, service items and when they fall due |
 | `lib/reminders.dart` | Decides which reminders to schedule |
 | `lib/notifications.dart` | Android notifications |
 | `lib/store.dart` | SQLite storage, settings, backup |

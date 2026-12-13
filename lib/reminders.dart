@@ -1,12 +1,16 @@
 import 'package:intl/intl.dart';
 
 import 'models.dart';
+import 'vehicle.dart';
 
 class Reminder {
-  Reminder(this.at, this.title, this.body);
+  Reminder(this.at, this.title, this.body, {this.vehicle = false});
   final DateTime at;
   final String title;
   final String body;
+
+  /// Goes to the vehicle notification channel, so it can be muted on its own.
+  final bool vehicle;
 }
 
 /// How many days an overdue EMI keeps reminding (refreshed each time the app opens).
@@ -14,6 +18,86 @@ const overdueDays = 14;
 
 /// Android caps pending alarms per app, so only the soonest ones are kept.
 const maxReminders = 200;
+
+/// Weekly alerts for a service that stays undone.
+const serviceRepeats = 8;
+
+/// Service alerts, one per vehicle per day, and prompts to update the odometer.
+List<Reminder> vehicleReminders({
+  required List<Vehicle> vehicles,
+  required int odometerDays,
+  required int hour,
+  required int minute,
+  required DateTime now,
+}) {
+  final out = <Reminder>[];
+  final fmt = DateFormat('d MMM');
+  DateTime at(DateTime d) => DateTime(d.year, d.month, d.day, hour, minute);
+
+  for (final v in vehicles) {
+    // Day -> (item, what to say about it).
+    final days = <DateTime, List<(String, String)>>{};
+    void note(DateTime day, String item, String text) {
+      if (at(day).isAfter(now)) (days[day] ??= []).add((item, text));
+    }
+
+    for (final s in v.statuses(now)) {
+      final due = s.dueOn;
+      if (due == null) continue;
+      final when = [
+        if (s.dueKm != null)
+          '${NumberFormat.decimalPattern('en_IN').format(s.dueKm)} km',
+        if (s.item.everyMonths != null) fmt.format(due),
+      ].join(' or ');
+      if (s.soonOn != null) note(s.soonOn!, s.item.name, 'due soon, at $when');
+
+      // The due day, then weekly. Long overdue items pick up from this week.
+      var day = due;
+      while (at(day).isBefore(now)) {
+        day = addDays(day, 7);
+      }
+      for (var i = 0; i < serviceRepeats; i++) {
+        note(addDays(day, i * 7), s.item.name, 'due, at $when');
+      }
+    }
+
+    for (final MapEntry(key: day, value: list) in days.entries) {
+      out.add(
+        Reminder(
+          at(day),
+          list.length == 1
+              ? '${v.name}: ${list.first.$1}'
+              : '${v.name}: ${list.length} services due',
+          list.length == 1
+              ? 'It is ${list.first.$2}. Log it once done.'
+              : list.map((e) => e.$1).join(', '),
+          vehicle: true,
+        ),
+      );
+    }
+
+    final last = v.latest;
+    if (odometerDays > 0 && last != null) {
+      var day = addDays(last.on, odometerDays);
+      while (at(day).isBefore(now)) {
+        day = addDays(day, odometerDays);
+      }
+      for (var i = 0; i < 4; i++) {
+        final on = addDays(day, i * odometerDays);
+        if (!at(on).isAfter(now)) continue;
+        out.add(
+          Reminder(
+            at(on),
+            'Update ${v.name} km',
+            'Enter the odometer reading to keep service reminders accurate.',
+            vehicle: true,
+          ),
+        );
+      }
+    }
+  }
+  return out;
+}
 
 List<Reminder> buildReminders({
   required List<Emi> emis,
@@ -23,6 +107,8 @@ List<Reminder> buildReminders({
   required int minute,
   required DateTime now,
   List<Loan> loans = const [],
+  List<Vehicle> vehicles = const [],
+  int odometerDays = 14,
 }) {
   final out = <Reminder>[];
   final today = dateOnly(now);
@@ -102,6 +188,16 @@ List<Reminder> buildReminders({
       add(at(start, i), what, 'Overdue since ${fmt.format(due)}');
     }
   }
+
+  out.addAll(
+    vehicleReminders(
+      vehicles: vehicles,
+      odometerDays: odometerDays,
+      hour: hour,
+      minute: minute,
+      now: now,
+    ),
+  );
 
   out.sort((a, b) => a.at.compareTo(b.at));
   return out.take(maxReminders).toList();

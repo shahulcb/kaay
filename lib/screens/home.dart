@@ -11,6 +11,7 @@ import 'emi_form.dart';
 import 'history.dart';
 import 'loans.dart';
 import 'settings.dart';
+import 'vehicles.dart';
 
 String greeting(int hour) => hour < 12
     ? 'Good morning'
@@ -38,7 +39,8 @@ class HomeScreen extends StatelessWidget {
         .fold(0, (sum, l) => sum + l.outstanding);
     final late =
         store.emis.where((e) => e.isOverdue(now)).length +
-        store.loans.where((l) => l.isOverdue(now)).length;
+        store.loans.where((l) => l.isOverdue(now)).length +
+        dueServices(now).length;
     // Already sorted soonest first, so overdue ones lead.
     final active = store.emis.where((e) => !e.isClosed).toList();
     final done = store.emis.where((e) => e.isClosed).toList();
@@ -122,6 +124,10 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 10),
+        // Not const: it has to rebuild when the vehicles change.
+        // ignore: prefer_const_constructors
+        Appear(index: 2, child: VehiclesCard()),
         const Section('EMIs'),
         if (store.emis.isEmpty)
           const Empty(
@@ -144,6 +150,7 @@ void showOverdue(BuildContext context) {
   final now = DateTime.now();
   final emis = store.emis.where((e) => e.isOverdue(now)).toList();
   final loans = store.loans.where((l) => l.isOverdue(now)).toList();
+  final services = dueServices(now);
   showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -152,10 +159,11 @@ void showOverdue(BuildContext context) {
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
-          if (emis.isEmpty && loans.isEmpty)
+          if (emis.isEmpty && loans.isEmpty && services.isEmpty)
             const Empty(LucideIcons.check, 'Nothing is overdue.'),
           for (final e in emis) EmiRow(e),
           for (final l in loans) LoanRow(l),
+          for (final (v, s) in services) DueServiceRow(v, s),
         ],
       ),
     ),

@@ -9,6 +9,7 @@ import 'screens/history.dart';
 import 'screens/home.dart';
 import 'screens/loans.dart';
 import 'screens/update.dart';
+import 'screens/vehicle_form.dart';
 import 'store.dart';
 import 'ui.dart';
 import 'updates.dart';
@@ -161,6 +162,11 @@ class _ShellState extends State<Shell> {
                 LucideIcons.landmark,
                 'Bank',
                 () => push(context, const AccountFormScreen()),
+              ),
+              option(
+                LucideIcons.bike,
+                'Vehicle',
+                () => push(context, const VehicleFormScreen()),
               ),
             ],
           ),

@@ -149,6 +149,37 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
           ),
+          const Section('Vehicles'),
+          Card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const ListTile(
+                  leading: Icon(LucideIcons.gauge),
+                  title: Text('Ask me to update km'),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final (days, label) in const [
+                        (7, 'Every week'),
+                        (14, 'Every 2 weeks'),
+                        (30, 'Every month'),
+                        (0, 'Never'),
+                      ])
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: store.odometerDays == days,
+                          onSelected: (_) => store.setOdometerDays(days),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
           const Section('Security'),
           Card(
             child: SwitchListTile(

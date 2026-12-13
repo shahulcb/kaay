@@ -8,6 +8,7 @@ import 'package:sqflite/sqflite.dart';
 import 'models.dart';
 import 'notifications.dart';
 import 'reminders.dart';
+import 'vehicle.dart';
 
 class Store extends ChangeNotifier {
   late final Database _db;
@@ -15,6 +16,10 @@ class Store extends ChangeNotifier {
   List<Account> accounts = [];
   List<Emi> emis = [];
   List<Loan> loans = [];
+  List<Vehicle> vehicles = [];
+
+  /// Days between prompts to update the odometer; 0 turns them off.
+  int odometerDays = 14;
 
   Set<int> daysBefore = {3, 1, 0};
   int hour = 9;
@@ -29,14 +34,17 @@ class Store extends ChangeNotifier {
     hour = _prefs.getInt('hour') ?? hour;
     minute = _prefs.getInt('minute') ?? minute;
     appLock = _prefs.getBool('appLock') ?? false;
+    odometerDays = _prefs.getInt('odometerDays') ?? odometerDays;
     _db = await openDatabase(
       p.join(await getDatabasesPath(), 'emi.db'),
-      version: 2,
+      version: 3,
       onUpgrade: (db, from, _) async {
         if (from < 2) await db.execute(_loansTable);
+        if (from < 3) await db.execute(_vehiclesTable);
       },
       onCreate: (db, _) async {
         await db.execute(_loansTable);
+        await db.execute(_vehiclesTable);
         await db.execute(
           'CREATE TABLE accounts(id INTEGER PRIMARY KEY AUTOINCREMENT, '
           'bank TEXT NOT NULL, nickname TEXT NOT NULL, last4 TEXT NOT NULL, balance INTEGER)',
@@ -58,7 +66,18 @@ class Store extends ChangeNotifier {
       'date TEXT NOT NULL, dueDate TEXT, note TEXT NOT NULL, '
       'repayments TEXT NOT NULL)';
 
+  static const _vehiclesTable =
+      'CREATE TABLE vehicles(id INTEGER PRIMARY KEY AUTOINCREMENT, '
+      'name TEXT NOT NULL, type TEXT NOT NULL, regNo TEXT NOT NULL, '
+      'model TEXT NOT NULL, fuel TEXT NOT NULL, purchased TEXT, '
+      'dailyKm INTEGER NOT NULL, readings TEXT NOT NULL, items TEXT NOT NULL, '
+      'logs TEXT NOT NULL)';
+
   Future<void> _load() async {
+    vehicles = (await _db.query(
+      'vehicles',
+      orderBy: 'name',
+    )).map(Vehicle.fromMap).toList();
     loans = (await _db.query(
       'loans',
       orderBy: 'date DESC',
@@ -89,6 +108,8 @@ class Store extends ChangeNotifier {
           emis: emis,
           loans: loans,
           accounts: accounts,
+          vehicles: vehicles,
+          odometerDays: odometerDays,
           daysBefore: daysBefore,
           hour: hour,
           minute: minute,
@@ -161,6 +182,31 @@ class Store extends ChangeNotifier {
     await _changed();
   }
 
+  Vehicle? vehicle(int id) => vehicles.where((v) => v.id == id).firstOrNull;
+
+  /// Returns the vehicle's id.
+  Future<int> saveVehicle(Vehicle v) async {
+    final id = await _db.insert(
+      'vehicles',
+      v.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    await _changed();
+    return id;
+  }
+
+  Future<void> deleteVehicle(int id) async {
+    await _db.delete('vehicles', where: 'id = ?', whereArgs: [id]);
+    await _changed();
+  }
+
+  Future<void> setOdometerDays(int days) async {
+    odometerDays = days;
+    await _prefs.setInt('odometerDays', days);
+    notifyListeners();
+    await reschedule();
+  }
+
   Future<void> setReminderSettings({Set<int>? days, int? h, int? m}) async {
     daysBefore = days ?? daysBefore;
     hour = h ?? hour;
@@ -181,7 +227,8 @@ class Store extends ChangeNotifier {
   }
 
   String exportJson() => jsonEncode({
-    'version': 2,
+    'version': 3,
+    'vehicles': [for (final v in vehicles) v.toMap()],
     'loans': [for (final l in loans) l.toMap()],
     'accounts': [for (final a in accounts) a.toMap()],
     'emis': [for (final e in emis) e.toMap()],
@@ -190,8 +237,9 @@ class Store extends ChangeNotifier {
   /// Replaces all data. Throws before touching anything if the file is invalid.
   Future<void> importJson(String source) async {
     final data = jsonDecode(source) as Map<String, dynamic>;
-    if (data['version'] != 1 && data['version'] != 2)
+    if (!const [1, 2, 3].contains(data['version'])) {
       throw const FormatException('Not an EMI backup');
+    }
     final a = [
       for (final m in data['accounts'] as List)
         Account.fromMap(Map.from(m as Map)),
@@ -204,7 +252,16 @@ class Store extends ChangeNotifier {
       for (final m in (data['loans'] ?? const []) as List)
         Loan.fromMap(Map.from(m as Map)),
     ];
+    // Versions before 3 have no vehicles.
+    final v = [
+      for (final m in (data['vehicles'] ?? const []) as List)
+        Vehicle.fromMap(Map.from(m as Map)),
+    ];
     await _db.transaction((t) async {
+      await t.delete('vehicles');
+      for (final x in v) {
+        await t.insert('vehicles', x.toMap());
+      }
       await t.delete('loans');
       for (final x in l) {
         await t.insert('loans', x.toMap());

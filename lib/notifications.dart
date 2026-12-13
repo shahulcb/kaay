@@ -18,6 +18,16 @@ class Notifications {
     ),
   );
 
+  static const _vehicleDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'vehicle_reminders',
+      'Vehicle reminders',
+      channelDescription: 'Service due and odometer updates',
+      importance: Importance.high,
+      priority: Priority.high,
+    ),
+  );
+
   static AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin
@@ -50,7 +60,7 @@ class Notifications {
         title: r.title,
         body: r.body,
         scheduledDate: tz.TZDateTime.from(r.at, tz.local),
-        notificationDetails: _details,
+        notificationDetails: r.vehicle ? _vehicleDetails : _details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );
     }
